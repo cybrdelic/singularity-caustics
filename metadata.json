@@ -1,0 +1,5 @@
+{
+  "name": "Singularity Caustics",
+  "description": "A WebGPU-powered exploration of optical caustics using Catastrophe Theory. Visualizes singularities like folds, cusps, and umbilics in real-time.",
+  "requestFramePermissions": []
+}
