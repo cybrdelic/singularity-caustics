@@ -31,7 +31,9 @@ export class CausticRenderer {
     showSurface: false
   };
 
-  constructor(canvas: HTMLCanvasElement) {
+  private disposed = false;
+
+  constructor(canvas: HTMLCanvasElement, private readonly reportError: (reason: unknown) => void) {
     this.canvas = canvas;
   }
 
@@ -41,14 +43,26 @@ export class CausticRenderer {
     }
 
     const adapter = await (navigator as any).gpu.requestAdapter();
+    if (this.disposed) return;
     if (!adapter) {
       throw new Error("No GPU adapter found.");
     }
 
-    this.device = await adapter.requestDevice();
+    const device = await adapter.requestDevice();
+    if (this.disposed) {
+      device.destroy();
+      return;
+    }
+    this.device = device;
+    device.lost.then((info: { message: string }) => {
+      if (this.disposed) return;
+      this.dispose();
+      this.reportError(new Error(info.message || 'The GPU device was lost.'));
+    });
     
     this.device.addEventListener('uncapturederror', (event: any) => {
-      console.error('WebGPU Uncaptured Error:', event.error.message);
+      this.dispose();
+      this.reportError(event.error);
     });
 
     this.context = this.canvas.getContext('webgpu');
@@ -68,6 +82,11 @@ export class CausticRenderer {
       label: 'Caustic Shader',
       code: CAUSTIC_SHADER,
     });
+
+    const compilation = await shaderModule.getCompilationInfo();
+    if (this.disposed) return;
+    const errors = compilation.messages.filter((message: { type: string }) => message.type === 'error');
+    if (errors.length) throw new Error(errors.map((error: { message: string }) => error.message).join('\n'));
 
     // 1. Uniforms
     const uniformBufferSize = 64; 
@@ -219,14 +238,20 @@ export class CausticRenderer {
   }
 
   resize(width: number, height: number) {
-    this.canvas.width = width;
-    this.canvas.height = height;
+    this.canvas.width = Math.max(1, Math.min(width, this.device?.limits.maxTextureDimension2D ?? width));
+    this.canvas.height = Math.max(1, Math.min(height, this.device?.limits.maxTextureDimension2D ?? height));
   }
 
   private startAnimation() {
     const frame = (time: number) => {
-      this.render(time * 0.001);
-      this.animationId = requestAnimationFrame(frame);
+      if (this.disposed) return;
+      try {
+        this.render(time * 0.001);
+        this.animationId = requestAnimationFrame(frame);
+      } catch (error) {
+        this.dispose();
+        this.reportError(error);
+      }
     };
     this.animationId = requestAnimationFrame(frame);
   }
@@ -294,6 +319,14 @@ export class CausticRenderer {
   }
 
   dispose() {
-    if (this.animationId) cancelAnimationFrame(this.animationId);
+    if (this.disposed) return;
+    this.disposed = true;
+    if (this.animationId !== null) cancelAnimationFrame(this.animationId);
+    this.animationId = null;
+    this.uniformBuffer?.destroy();
+    this.surfaceVertexBuffer?.destroy();
+    this.surfaceIndexBuffer?.destroy();
+    this.context?.unconfigure();
+    this.device?.destroy();
   }
 }

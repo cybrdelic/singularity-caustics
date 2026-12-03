@@ -34,22 +34,28 @@ fn get_height_and_grad(p: vec2<f32>, t: f32) -> vec3<f32> {
     return vec3<f32>((x*x*x)/3.0, x * x, 0.0);
   }
   
-  // Cusp (A3): Z = x^4/4 + a*x^2/2 + y^2/2
+  let x2 = x*x;
+  let x3 = x2*x;
+  let x4 = x2*x2;
+
+  // Let the second aperture axis unfold the folds. Keep the exact gradient
+  // of the potential, and avoid pow(x, n) for negative source coordinates.
+  let coupling = 0.35;
   if (uniforms.typeId < 1.5) {
+    let unfolding = a + coupling*y;
     return vec3<f32>(
-        (pow(x,4.0)/4.0) + (a*x*x)/2.0 + (y*y)/2.0,
-        x*x*x + a*x, 
-        y
-    ); 
+      x4/4.0 + unfolding*x2/2.0 + y*y/2.0,
+      x3 + unfolding*x,
+      y + coupling*x2/2.0
+    );
   }
-  
-  // Swallowtail (A4): Z = x^5/5 + a*x^3/3 + b*x^2/2 + y^2/2
   if (uniforms.typeId < 2.5) {
-     return vec3<f32>(
-        (pow(x,5.0)/5.0) + (a*pow(x,3.0))/3.0 + (b*x*x)/2.0 + (y*y)/2.0,
-        pow(x, 4.0) + a*x*x + b*x, 
-        y
-     );
+    let unfolding = b + coupling*y;
+    return vec3<f32>(
+      x4*x/5.0 + a*x3/3.0 + unfolding*x2/2.0 + y*y/2.0,
+      x4 + a*x2 + unfolding*x,
+      y + coupling*x2/2.0
+    );
   }
 
   // Elliptic Umbilic (D4-): Z = x^3 - 3xy^2
@@ -173,7 +179,7 @@ fn vs_main(@builtin(vertex_index) vertexIndex: u32) -> VertexOutput {
   // Color calculation
   let dist = length(sourcePos);
   let maskRadius = select(2.5, 6.0, uniforms.typeId > 4.5);
-  let alpha = smoothstep(maskRadius, maskRadius - 0.5, dist) * uniforms.intensity * 0.08;
+  let alpha = (1.0 - smoothstep(maskRadius - 0.5, maskRadius, dist)) * uniforms.intensity * 0.08;
   
   let deflection = length(grad);
   let isWater = uniforms.typeId > 4.5;
