@@ -1,40 +1,51 @@
 # Singularity Caustics
 
-An interactive WebGPU study of how smooth optical surfaces concentrate rays into sharp lines, cusps, and branching patterns. Change the projection distance and unfolding parameters to explore the five catastrophe presets or switch to the procedural water surface.
+An interactive WebGPU optics lab. Change a freeform surface or move the receiver through focus to see broad folds pinch into cusps and split into sharper light patterns.
 
-[![Aether Reference frame showing the lens, beam, and projected caustic](media/aether-reference.jpg)](media/aether-reference.mp4)
+<p align="center">
+  <a href="media/aether-reference.mp4"><img src="media/readme-hero.gif" alt="Changing lens, rays and bright caustic on the receiver" width="100%" /></a><br />
+  <sub><b>Changing glass · Aether Reference</b> &middot; 78 actual frames at 12 fps &middot; <a href="media/aether-reference.mp4">Watch full clip (MP4)</a></sub>
+</p>
 
-[Watch the 6.5-second MP4](media/aether-reference.mp4). This is a separate Aether Reference render: 78 frames at 768 × 432 and 12 fps. It shows a continuous lens deformation, then a receiver moving through focus. The realtime browser app below uses its own ray-density visualization; it does not reproduce the cinematic lighting or render the video.
+## Gallery
+<table>
+  <tr>
+    <td align="center" width="50%">
+      <a href="media/readme-detail-a.jpg"><img src="media/readme-detail-a.jpg" alt="A fold comes into focus" width="300" /></a><br />
+      <b>A fold comes into focus</b><br />
+      <sub>The lens and receiver are visible together in the Reference film.</sub>
+    </td>
+    <td align="center" width="50%">
+      <a href="media/readme-detail-b.jpg"><img src="media/readme-detail-b.jpg" alt="A different light pattern" width="300" /></a><br />
+      <b>A different light pattern</b><br />
+      <sub>Changing the optical surface reshapes the caustic.</sub>
+    </td>
+  </tr>
+</table>
 
-## Run locally
+## Highlights
 
-Use Node.js 20.19+ in the Node 20 line, or Node.js 22.12+. Use a WebGPU-enabled desktop browser with hardware acceleration.
+- **Explore five catastrophe presets.** Change the unfolding parameters and receiver distance in a WebGPU ray-density viewer.
+- **See the surface behind the pattern.** Toggle the lens mesh, or try procedural water as a different optical surface.
+- **Keep the two renderers distinct.** The linked film is a separate Aether Reference study. The browser shows the geometric concentration directly, not that film’s lighting.
+
+## Quick start
+
+Use Node.js 20.19+ in the Node 20 line, or Node.js 22.12+, and a hardware-accelerated WebGPU browser.
 
 ```sh
 npm ci
 npm run dev
 ```
 
-Open the localhost address printed by Vite. The build has no API-key requirement, no runtime CDN dependency, and no external requests. To build static assets:
+Open Vite’s printed address. No API key or runtime CDN is required.
 
-```sh
-npm run build
-npm run preview
-```
+## Project layout
 
-## What the app computes
+- [`webgpu/shaders.ts`](webgpu/shaders.ts) — potentials, gradients, and the receiver map.
+- [`webgpu/CausticRenderer.ts`](webgpu/CausticRenderer.ts) — surface drawing, frame loop, and resource lifetime.
+- [`tests/`](tests/) — numerical gradient and axis-coupling checks.
 
-- `webgpu/shaders.ts` evaluates a surface potential and its gradient for each point in the aperture. The simple gradient-to-receiver map accumulates ray density on the projection plane.
-- `webgpu/CausticRenderer.ts` owns the WebGPU drawing, frame loop, and resource teardown. The surface mesh toggle shows the analytic surface used by the map.
-- Cusp and Swallowtail vary across both aperture axes; their potentials and the gradients used for projection agree. The water mode is a visualization of procedural waves, not a fluid solver.
+## Verify
 
-The browser visualization models geometric concentration, not wave diffraction, a measured lens, or calibrated optical energy. The Aether video is supplemental visual evidence, not a GPU performance benchmark or validation of the new browser shader.
-
-## Checks
-
-```sh
-npm run test
-npm run build
-```
-
-The shader tests check numeric derivatives of the Cusp and Swallowtail potentials at signed sample points and verify that the two axes interact. They do not replace browser/device tests.
+Run `npm test` and `npm run build`. The browser is a geometric optics study, not a diffraction or manufacturing tolerance simulator.
